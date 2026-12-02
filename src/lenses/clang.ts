@@ -68,7 +68,7 @@ export class ClangLens implements SemanticLens {
       }
 
       // Code pointer line (e.g. "   42 |   int x = 10" or "      |             ^")
-      if (currentError && /^\s*\d+\s*\|\s*/.test(line) || /^\s*\|\s*\^/.test(line)) {
+      if (currentError && (/^\s*\d+\s*\|\s*/.test(line) || /^\s*\|\s*\^/.test(line))) {
         snippetLines.push(line);
       }
     }

@@ -5,6 +5,13 @@ All notable changes to **termlens** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Preserved `--json`, `--agent`, and `--raw` output mode precedence when piping input via stdin in CI environments (`GITHUB_ACTIONS=true` or `ciAnnotations: true`), and validated `--max-errors` / `--tail` numeric arguments.
+- Prevented passing test and compiler summaries with zero failures (such as `# fail 0`, `0 failed`, or `0 errors`) from being misclassified as failures in `compactText`.
+- Fixed operator precedence in `ClangLens` so orphan caret lines before any compiler diagnostic are not attached to subsequent errors.
+
 ## [0.3.0] — Major Evolution - 2026-11-15
 
 ### Added

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,4 +68,24 @@ test('CLI v2: -o, --output writes compacted output directly to disk', async () =
 
   fs.unlinkSync(outFile);
   fs.rmdirSync(tmpDir);
+});
+
+test('CLI: preserves --json output mode when piping stdin under GITHUB_ACTIONS=true', async () => {
+  const { stdout, code } = await new Promise((resolve, reject) => {
+    const child = spawn('node', ['./bin/termlens.js', '--json'], {
+      cwd: process.cwd(),
+      env: { ...process.env, GITHUB_ACTIONS: 'true' },
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d.toString('utf-8'); });
+    child.on('error', reject);
+    child.on('close', (exitCode) => resolve({ stdout: out, code: exitCode }));
+    child.stdin.end('Error: connection refused at app.js:12:4\n');
+  });
+
+  assert.equal(code, 1);
+  const parsed = JSON.parse(stdout);
+  assert.equal(parsed.status, 'failure');
+  assert.equal(parsed.errors[0].file, 'app.js');
 });

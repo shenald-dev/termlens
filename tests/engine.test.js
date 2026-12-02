@@ -45,3 +45,23 @@ test('TermlensEngine: compactText processes raw log strings without child proces
   assert.strictEqual(result.errors[0].received, '401');
   assert.ok(result.tokenSavingsPct > 50, `Expected token savings > 50%, got ${result.tokenSavingsPct}%`);
 });
+
+test('TermlensEngine: compactText does not misclassify zero-failure summaries as failures', () => {
+  const passingTap = [
+    'TAP version 13',
+    '# Subtest: math works',
+    'ok 1 - math works',
+    '# tests 1',
+    '# pass 1',
+    '# fail 0'
+  ].join('\n');
+
+  const tapRes = engine.compactText(passingTap, 'node-test');
+  assert.strictEqual(tapRes.status, 'success');
+  assert.strictEqual(tapRes.exitCode, 0);
+
+  const passingJest = 'PASS src/app.test.ts\nTests: 0 failed, 12 passed, 12 total';
+  const jestRes = engine.compactText(passingJest, 'jest');
+  assert.strictEqual(jestRes.status, 'success');
+  assert.strictEqual(jestRes.exitCode, 0);
+});

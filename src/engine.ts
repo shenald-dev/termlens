@@ -319,7 +319,13 @@ export class TermlensEngine {
   ): TermlensExecutionResult {
     const normalizedLines = normalizeLines(text);
     const lens = this.registry.getLens(lensName || options.lens, commandName, normalizedLines.slice(0, 50));
-    const isError = text.toLowerCase().includes('fail') || text.toLowerCase().includes('error');
+    const sanitizedForStatus = text
+      .toLowerCase()
+      .replace(/#\s*fail\s+0\b/g, '')
+      .replace(/\b0\s+(?:fail(?:ed|ures?|ing)?|errors?)\b/g, '')
+      .replace(/\b(?:fail(?:ed|ures?)?|errors?):\s*0\b/g, '')
+      .replace(/\bzero\s+errors?\b/g, '');
+    const isError = sanitizedForStatus.includes('fail') || sanitizedForStatus.includes('error');
     const exitCode = isError ? 1 : 0;
     const lensOutput = lens.process(normalizedLines, exitCode);
 
@@ -364,7 +370,7 @@ export class TermlensEngine {
       clusters: clustered.clusters,
       highlights: lensOutput.highlights || [],
       suggestedAction: lensOutput.suggestedAction,
-      rawTail: normalizedLines.slice(-5),
+      rawTail: normalizedLines.slice(-(options.tailLines && options.tailLines > 0 ? options.tailLines : 5)),
       humanFormatted: '',
       agentFormatted: '',
       jsonFormatted: '',

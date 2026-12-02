@@ -73,6 +73,19 @@ test('ClangLens: isolates C/C++ compiler diagnostics and code snippet lines', ()
   assert.equal(result.errors[0].snippet !== undefined, true);
 });
 
+test('ClangLens: ignores orphan caret lines before the first compiler diagnostic', () => {
+  const lens = new ClangLens();
+  const lines = [
+    '      |             ^~~~',
+    'src/main.cpp:42:15: error: missing semicolon',
+    '   42 |   int x = 10',
+    '      |             ^'
+  ];
+  const result = lens.process(lines, 1);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0].snippet?.startsWith('   42 |'), true);
+});
+
 test('DotnetLens: isolates CS errors, failed test namespaces, and assertions', () => {
   const lens = new DotnetLens();
   assert.equal(lens.canHandle('dotnet test', []), true);

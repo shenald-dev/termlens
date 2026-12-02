@@ -6,7 +6,35 @@ import { LensRegistry } from './lenses/index.js';
 import { runMcpServer } from './mcp/server.js';
 import { loadConfig, generateStarterConfig } from './config.js';
 import { diffFlights } from './flight/diff.js';
-import { TermlensOptions } from './types.js';
+import { TermlensExecutionResult, TermlensOptions } from './types.js';
+
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number.parseInt(value || '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function printExecutionResult(
+  result: TermlensExecutionResult,
+  modes: { rawMode: boolean; jsonMode: boolean; agentMode: boolean; ciMode: boolean }
+): void {
+  if (modes.rawMode) {
+    for (const line of result.rawTail) {
+      console.log(line);
+    }
+  } else if (modes.jsonMode) {
+    console.log(result.jsonFormatted);
+  } else if (modes.agentMode) {
+    if (modes.ciMode && result.ciFormatted) {
+      console.log(result.ciFormatted);
+    }
+    console.log(result.agentFormatted);
+  } else if (modes.ciMode && result.ciFormatted) {
+    console.log(result.ciFormatted);
+    console.log('\n' + result.humanFormatted);
+  } else {
+    console.log(result.humanFormatted);
+  }
+}
 
 export async function runCli(argv: string[] = process.argv): Promise<void> {
   const config = loadConfig();
@@ -183,7 +211,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
         continue;
       }
       if (arg === '--max-errors') {
-        maxErrors = parseInt(rawArgs[++i] || '8', 10);
+        maxErrors = parsePositiveInt(rawArgs[++i], maxErrors);
         continue;
       }
       if (arg === '--lens' || arg === '-l') {
@@ -191,7 +219,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
         continue;
       }
       if (arg === '--tail') {
-        tailLines = parseInt(rawArgs[++i] || '8', 10);
+        tailLines = parsePositiveInt(rawArgs[++i], tailLines);
         continue;
       }
       if (arg === '--version' || arg === '-v') {
@@ -232,22 +260,17 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
         const result = engine.compactText(pipedInput, explicitLens, 'piped_input', {
           agentMode,
           jsonMode,
+          rawMode,
+          ciMode,
           quietSuccess,
+          tailLines,
           maxErrors,
           noCluster,
           enrichSource,
           outputFile
         });
 
-        if (ciMode && result.ciFormatted) {
-          console.log(result.ciFormatted);
-        } else if (jsonMode) {
-          console.log(result.jsonFormatted);
-        } else if (agentMode) {
-          console.log(result.agentFormatted);
-        } else {
-          console.log(result.humanFormatted);
-        }
+        printExecutionResult(result, { rawMode, jsonMode, agentMode, ciMode });
         process.exit(result.exitCode);
       }
     }
@@ -277,23 +300,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
 
   const result = await engine.execute(fullCommand, executionOptions);
 
-  if (rawMode) {
-    for (const line of result.rawTail) {
-      console.log(line);
-    }
-  } else if (jsonMode) {
-    console.log(result.jsonFormatted);
-  } else if (agentMode) {
-    if (ciMode && result.ciFormatted) {
-      console.log(result.ciFormatted);
-    }
-    console.log(result.agentFormatted);
-  } else if (ciMode && result.ciFormatted) {
-    console.log(result.ciFormatted);
-    console.log('\n' + result.humanFormatted);
-  } else {
-    console.log(result.humanFormatted);
-  }
+  printExecutionResult(result, { rawMode, jsonMode, agentMode, ciMode });
 
   process.exit(result.exitCode);
 }
